@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 — 2026-12-24
 
 - `nexora link` connects shared skills, agents, settings, and hooks from a local folder
   or Git repository to a project, without a commit in it.

@@ -49,8 +49,10 @@ jobs:
       - name: Links and configuration
         run: go test -v ./internal/links ./internal/config
       - name: Links without the right to create symlinks
+        if: ${{ !cancelled() }}
         env:
           NEXORA_TEST_NO_SYMLINKS: "1"
         run: go test -v ./internal/links
       - name: Links end to end
+        if: ${{ !cancelled() }}
         run: go test -v ./tests -run "AutomaticLinks|CloneNever|HookKeeps|ProjectAlone"

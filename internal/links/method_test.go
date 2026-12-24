@@ -139,6 +139,10 @@ func TestGitPack(t *testing.T) {
 	f.git(remote, "add", ".")
 	f.git(remote, "commit", "-qm", "one")
 	f.cfg.Packs[0].Git = remote
+	// Git for Windows converts line endings by default; a pack must keep its own.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "core.autocrlf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "true")
 	download := func(warnings int) {
 		t.Helper()
 		got, err := Download(context.Background(), f.cfg)

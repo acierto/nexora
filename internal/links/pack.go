@@ -87,14 +87,14 @@ func firstDownload(ctx context.Context, dir, url, ref string) error {
 	return nil
 }
 
-// checkoutPack never discards local edits: Git refuses to overwrite them. Hooks
-// are off, and the address is not stored in the download's configuration.
+// checkoutPack never discards local edits: Git refuses to overwrite them. Files
+// keep the line endings of the repository, or hook scripts could break. Hooks are off, and the address is not stored in the download's configuration.
 func checkoutPack(ctx context.Context, dir, url, ref string) error {
 	noHooks := "core.hooksPath=" + os.DevNull
 	if _, err := git(ctx, dir, "-c", noHooks, "fetch", "-q", "--depth", "1", "--no-tags", "--", url, ref); err != nil {
 		return err
 	}
-	_, err := git(ctx, dir, "-c", noHooks, "checkout", "-q", "--detach", "FETCH_HEAD")
+	_, err := git(ctx, dir, "-c", noHooks, "-c", "core.autocrlf=false", "checkout", "-q", "--detach", "FETCH_HEAD")
 	if err != nil {
 		return errors.Join(fmt.Errorf("cannot switch the download to %s", ref), err)
 	}
