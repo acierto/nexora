@@ -15,6 +15,11 @@ on:
         description: "Delete an existing release and tag with this version first"
         type: boolean
         default: false
+      platforms:
+        description: "all, or unix first and windows later: windows adds its files to the existing release"
+        type: choice
+        options: [all, unix, windows]
+        default: all
 
 permissions:
   contents: write
@@ -24,11 +29,14 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version || github.ref_name }}
+      PLATFORMS: ${{ inputs.platforms || 'all' }}
     steps:
       - name: Check version
         run: |
           echo "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$' || { echo "invalid version: $VERSION"; exit 1; }
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.platforms == 'windows' && inputs.version || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -37,8 +45,26 @@ jobs:
       - name: Install zip
         run: command -v zip >/dev/null || { sudo apt-get update && sudo apt-get install -y zip; }
       - name: Build archives
-        run: scripts/release-build.sh "$VERSION"
+        run: |
+          case "$PLATFORMS" in
+          unix) export NEXORA_TARGETS="darwin/arm64 darwin/amd64 linux/amd64 linux/arm64" ;;
+          windows) export NEXORA_TARGETS="windows/amd64 windows/arm64" ;;
+          esac
+          scripts/release-build.sh "$VERSION"
+      - name: Add Windows files to the release
+        if: ${{ inputs.platforms == 'windows' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$VERSION" -p checksums.txt -D published
+          grep -E ' (nexora_windows_.*|install\.ps1)$' dist/checksums.txt > windows.txt
+          grep -vE ' (nexora_windows_.*|install\.ps1)$' published/checksums.txt | cat - windows.txt > dist/checksums.txt
+          gh release upload "$VERSION" dist/*.zip dist/install.ps1
+          gh release upload "$VERSION" dist/checksums.txt --clobber
+          gh release view "$VERSION" --json body -q .body | sed '/^\*\*Windows\*\* files follow/d' > notes.md
+          gh release edit "$VERSION" --notes-file notes.md
       - name: Publish release
+        if: ${{ inputs.platforms != 'windows' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -52,4 +78,9 @@ jobs:
           SmartScreen may show "Windows protected your PC"; choose More info → Run anyway.
           Verify downloads with `checksums.txt`; the installer does this automatically.
           NOTES
-          gh release create "$VERSION" dist/*.tar.gz dist/*.zip dist/install.sh dist/install.ps1 dist/checksums.txt --title "Nexora $VERSION" --notes-file notes.md --generate-notes $verify
+          if [ "$PLATFORMS" = unix ]; then
+            echo '**Windows** files follow. Until then, set `NEXORA_VERSION=v1.0.0` before running `install.ps1`.' > notes.md
+            rm dist/install.ps1
+            sed -i '/ install\.ps1$/d' dist/checksums.txt
+          fi
+          gh release create "$VERSION" $(ls dist/*.tar.gz dist/*.zip dist/install.* 2>/dev/null) dist/checksums.txt --title "Nexora $VERSION" --notes-file notes.md --generate-notes $verify

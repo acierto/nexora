@@ -137,6 +137,8 @@ archives for macOS and Linux, `nexora_windows_<arch>.zip` archives for Windows,
 notes. Windows binaries are cross-compiled and not code-signed; before releasing
 changes to them or to `install.ps1`, run the
 [Windows VM test](https://github.com/acierto/nexora/blob/main/scripts/windows/README.md).
+To publish macOS and Linux before Windows, run the workflow with `-f platforms=unix`
+and later with `-f platforms=windows`, which adds the Windows files to that release.
 `zip` must be installed to build the Windows archives. The version is
 compiled in and shown by `nexora version`. Archive names carry no version, so the
 install script can always download from `releases/latest`.

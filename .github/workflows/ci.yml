@@ -48,6 +48,9 @@ jobs:
           go-version-file: go.mod
       - name: Links and configuration
         run: go test -v ./internal/links ./internal/config
+      - name: Turn off Developer Mode, which allows symlinks without that right
+        if: ${{ !cancelled() }}
+        run: reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 0 /f
       - name: Links without the right to create symlinks
         if: ${{ !cancelled() }}
         env:
