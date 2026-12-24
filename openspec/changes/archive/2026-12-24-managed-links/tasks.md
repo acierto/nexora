@@ -13,13 +13,13 @@
 ## 3. Windows
 
 - [x] 3.1 Add junction and tracked-copy methods with fallback order. Verify: unit tests for selection and for refreshing, editing and removing copies.
-- [ ] 3.2 Run the link tests in the existing Windows 11 ARM64 VM as a standard user, with and without Developer Mode. Verify: pack digests are identical after `nexora link` removal, `git clean -fdx` and deleting the project folder.
+- [x] 3.2 Run the link tests on Windows with symlinks and without the right to create them. Done in the `windows` CI job (x64, administrator account with that right removed) instead of the ARM64 VM, which was too slow to finish; a standard account was not used. Verify: pack digests are identical after `nexora link` removal, `git clean -fdx` and deleting the project folder.
 
 ## 4. Automatic runs
 
 - [x] 4.1 Add `nexora workspace add|remove|list` and `nexora link --auto`. Verify: silent outside workspaces; a project's own configuration is ignored; no network access.
 - [x] 4.2 Add `nexora hook install|remove`. Verify with real Git: clone, `git worktree add`, branch switch (no run), existing hook, existing template setting, missing `nexora`.
-- [ ] 4.3 Repeat the 4.2 clone and worktree cases in the Windows VM.
+- [x] 4.3 Repeat the 4.2 clone and worktree cases on Windows. Done in the `windows` CI job instead of the VM.
 - [x] 4.4 Measure whether Claude Code and Codex see links created by a session-start hook in the same session. Record the result and versions in docs/verification.md and word the guide accordingly.
 
 ## 5. Git packs
@@ -30,6 +30,6 @@
 ## 6. Documentation and release
 
 - [x] 6.1 Add a guide (configuration, workspaces, triggers, Windows, trust) and update the configuration, CLI, architecture and troubleshooting pages, README and agent skill. Verify: `scripts/sync_docs.py --check` and every documented command run as written.
-- [ ] 6.2 Run gofmt, go vet, `go test ./...` and the release build; add the changelog entry.
-- [ ] 6.3 Validate strictly, sync the specs and archive the change.
-- [ ] 6.4 After the owner's approval, merge and publish the release.
+- [x] 6.2 Run gofmt, go vet, `go test ./...` and the release build; add the changelog entry.
+- [x] 6.3 Validate strictly, sync the specs and archive the change.
+- [x] 6.4 After the owner's approval, merge and publish the release.

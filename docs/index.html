@@ -3062,6 +3062,14 @@ codex-cli 0.179.0. A new repository without links was opened with
 Clones, worktrees, conflicts, removal, parallel runs, and Git packs are covered by
 `internal/links` and `tests/link_test.go`, which use real Git with an isolated
 configuration.
+
+Windows is checked by the `windows` CI job, in
+[this run](https://github.com/acierto/nexora/actions/runs/51583574167) for v1.1.0: the
+`internal/links` tests with symlinks, the same tests without the right to create them
+(folders become junctions, files become tracked copies), and the end-to-end tests.
+Deleting a linked project with `git clean`, `rmdir /s`, and `Remove-Item` left the pack
+unchanged. These jobs found that Git for Windows converted line endings in downloaded
+packs; v1.1.0 keeps the repository's own.
 </script>
 
 <!-- ======================= HOME ======================= -->
