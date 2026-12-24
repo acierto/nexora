@@ -80,8 +80,8 @@ func TestCopyRefusesPackFilesFromOutside(t *testing.T) {
 	f := newFixture(t, false)
 	withCopies(t)
 	f.write("secret/key", "secret")
-	f.write("pack/.git/HEAD", "") // the pack is a repository, so its folder is the limit
-	f.symlink("../../secret", "pack/skills/leak")
+	f.symlink("../../secret", "pack/skills/leak") // first: it skips the test where symlinks are not allowed
+	f.write("pack/.git/HEAD", "")                 // the pack is a repository, so its folder is the limit
 	if res := f.run(); res.Links[0].Action != Failed || !strings.Contains(res.Links[0].Reason, "outside the pack") {
 		t.Fatalf("%+v", res.Links[0])
 	}
