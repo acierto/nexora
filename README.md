@@ -70,6 +70,13 @@ context lookup. If documentation already has a search service, configure
 The [agent integration guide](docs/agents.md) covers both delivery modes, and the
 [Quickstart](docs/quickstart.md) adds optional Nexora documentation search.
 
+## Share skills and settings across projects
+
+`nexora link` connects shared skills, agent definitions, settings, and hooks from one
+folder or Git repository to your projects, without committing anything in them. One
+configuration can cover every checkout in a folder, including the ones you clone
+later. See [Shared links](docs/links.md).
+
 ## Agent skill
 
 [`skills/nexora/SKILL.md`](skills/nexora/SKILL.md) is an agent skill for Claude Code
@@ -87,6 +94,7 @@ that apply to it, and after changing knowledge it validates and syncs. Copy
 - [Write knowledge](docs/knowledge-format.md): rules, skills, references, and decisions.
 - [Docs and Confluence](docs/retrieval.md): index documentation, reuse existing vector tables, embeddings, pgvector.
 - [Connect agents](docs/agents.md): MCP setup for Claude Code and Codex, and native sync.
+- [Shared links](docs/links.md): one place for skills, agents, settings, and hooks of all projects.
 - [Examples](examples/README.md): sample projects you can run.
 
 **Reference**

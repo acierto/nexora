@@ -12,6 +12,7 @@ playground. On GitHub, read them here:
 3. [Write knowledge](knowledge-format.md)
 4. [Docs and Confluence](retrieval.md)
 5. [Connect agents](agents.md)
+6. [Shared links](links.md): link shared skills, settings, and hooks into every project
 
 ## Reference
 

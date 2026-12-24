@@ -33,7 +33,8 @@ index:                         # optional; these are the defaults plus an embedd
     overlap_chars: 150
 ```
 
-Only `schema_version`, `project`, and one source are required. The smallest
+Only `schema_version`, `project`, and one source are required; a file that declares
+`links` needs no source. The smallest
 valid file, which `nexora init` writes, has a single knowledge source.
 
 | Field | Applies to | Meaning / default |
@@ -54,6 +55,13 @@ valid file, which `nexora init` writes, has a single knowledge source.
 | `sources[].distance` | pgvector | `cosine` (default), `l2`, or `inner_product`; match how the vectors were made |
 | `sources[].embeddings.*` | pgvector | Required; the provider and model that produced the stored vectors, same fields as `index.embeddings` |
 | `delivery.documentation` | delivery | Optional agent-facing instructions for an existing connected documentation service; trimmed, maximum 2000 UTF-8 bytes. No connection or credentials are created |
+| `packs[].id` | links | Required, unique |
+| `packs[].path` | links | Local folder of the pack; required without `git` |
+| `packs[].git` / `ref` | links | Repository to download when `path` is absent, without credentials in the address; `ref` defaults to the remote's default branch |
+| `links[].to` | links | Path in the project; not in `.git` or `.nexora`, and not equal to or inside another target |
+| `links[].pack` / `from` | links | Pack ID and path in that pack |
+| `workspace.include` / `exclude` | links | Folders that are not checkouts; patterns of projects to leave out, where `*` matches one path segment |
+| `workspace.projects.<path>` | links | `skip` lists shared `to` paths to leave out; `links` adds links for this project |
 | `index.store` | index | `local` (default) or `pgvector` |
 | `index.path` | local store | Index file, default `.nexora/index.json` |
 | `index.dsn_env` / `index.table` | pgvector store | Variable holding the connection string; table, default `nexora_passages` |
@@ -90,6 +98,9 @@ needs them:
 | `sources[].dsn_env` (pgvector) | `index`, `search`, `resolve --task`, MCP | `TEAM_DOCS_DATABASE_URL` |
 | `sources[].embeddings.api_key_env` | `search`, `resolve --task`, MCP | `OPENAI_API_KEY` |
 
+`NEXORA_CONFIG_DIR` and `NEXORA_PACK_CACHE` move the user configuration folder and
+the folder for downloaded packs.
+
 When Nexora runs as an MCP server, these variables must be set in the agent's MCP
 server environment, not only in your shell.
 
@@ -100,6 +111,9 @@ server environment, not only in your shell.
 | `nexora.yaml`, `knowledge/rules/project.md` | `nexora init` (never overwrites) | Yes |
 | `.nexora/index.json` | `nexora index` (local store) | No, add it to `.gitignore` |
 | `.nexora/sync-<agent>.json` | `nexora sync` | Yes, together with the generated files |
+| Declared `links`, and a block in `.git/info/exclude` | `nexora link` | No, Git ignores them |
+| `nexora/links.json` in the Git directory, or `.nexora/links.json` outside Git | `nexora link` | No |
+| `nexora/workspaces.json` and `nexora/git-template` in the user configuration folder | `nexora workspace add`, `nexora hook install` | No |
 | `AGENTS.md` / `CLAUDE.md` block, `.agents/skills/`, `.claude/skills/` | `nexora sync` | Yes |
 
 Ignore only `.nexora/index.json`, not the whole `.nexora/` folder, so the sync

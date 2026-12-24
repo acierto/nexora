@@ -98,6 +98,24 @@ func validate(n *yaml.Node, typ reflect.Type, field string, visiting map[*yaml.N
 				return err
 			}
 		}
+	case reflect.Map:
+		if n.Kind != yaml.MappingNode || n.Tag != "!!map" {
+			return fail("expected a mapping")
+		}
+		seen := map[string]bool{}
+		for idx := 0; idx < len(n.Content); idx += 2 {
+			key, value := n.Content[idx], n.Content[idx+1]
+			if key.Kind != yaml.ScalarNode || key.Tag != "!!str" {
+				return fail("mapping keys must be strings")
+			}
+			if seen[key.Value] {
+				return fail("duplicate key " + key.Value)
+			}
+			seen[key.Value] = true
+			if err := validate(value, typ.Elem(), field+"."+key.Value, visiting); err != nil {
+				return err
+			}
+		}
 	case reflect.Slice:
 		if n.Kind != yaml.SequenceNode || n.Tag != "!!seq" {
 			return fail("expected a sequence")

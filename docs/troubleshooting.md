@@ -31,6 +31,10 @@ these failures; unknown commands/flags return 2.
 | A search finds nothing useful | Keyword search needs shared words with the text | Rephrase with the document's terms, or configure embeddings and reindex |
 | `sync stopped; nothing was written` | A generated file or the managed block was edited by hand, or an existing skill file has the same name | Move your edits into the knowledge files, delete or rename the conflicting file, then sync again |
 | `found <!-- nexora:begin --> without <!-- nexora:end -->` | The managed block markers were damaged | Restore both markers or remove the partial block, then sync again |
+| `nexora link` reports `a real folder exists` or `Git tracks files here` | The project has its own files at a shared path | Compare them with the pack, then remove them (from Git too), or add the path to `skip` |
+| `pack shared: not downloaded yet; run nexora link` | The local pack folder is missing and `--check` or `status` does not use the network | Run `nexora link`, or restore the folder |
+| A new clone has no links | The workspace is not registered, or Git uses another hook folder | Run `nexora workspace add` and `nexora hook install`, and read its notes |
+| Skills are missing in the first session of a `git init` project | Agents read skills before the session-start hook runs | Start a new session |
 
 These cases are reproduced in configuration, Markdown, initialization, and CLI
 tests. For permission failures, ensure the current user can read every source

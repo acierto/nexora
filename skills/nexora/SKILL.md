@@ -74,6 +74,18 @@ user wants live lookups instead of CLI calls, point them to the agent integratio
 guide (https://acierto.github.io/nexora/#agents). Do not edit the user's agent
 configuration without asking.
 
+## 6. Shared links
+
+If `nexora.yaml` has a `links` section, or a shared skill or setting is missing, run
+this in the folder that contains that file:
+
+    nexora status
+
+`missing` and `broken` links are repaired with `nexora link`. For `conflicting`, show
+the user the listed paths; never delete their files to make room for a link. Files
+behind a link belong to the shared pack, so an edit there changes every project: say
+so before you make one.
+
 ## Rules for this skill
 
 - Never install software or change agent configuration without the user's go-ahead.

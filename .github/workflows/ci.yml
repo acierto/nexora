@@ -38,3 +38,19 @@ jobs:
         run: python3 scripts/sync_docs.py --check
       - name: Release build
         run: scripts/release-build.sh ci
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Links and configuration
+        run: go test -v ./internal/links ./internal/config
+      - name: Links without the right to create symlinks
+        env:
+          NEXORA_TEST_NO_SYMLINKS: "1"
+        run: go test -v ./internal/links
+      - name: Links end to end
+        run: go test -v ./tests -run "AutomaticLinks|CloneNever|HookKeeps|ProjectAlone"

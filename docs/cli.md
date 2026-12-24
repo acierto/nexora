@@ -2,7 +2,8 @@
 
 [Read online](https://acierto.github.io/nexora/#cli) · [Documentation home](https://acierto.github.io/nexora/)
 
-Commands use flags after the command name; positional arguments are rejected.
+Commands use flags after the command name; positional arguments are rejected, except
+the action of `workspace` and `hook`.
 `nexora help` and `nexora <command> --help` describe available flags.
 
 | Command | Flags | Result |
@@ -15,6 +16,11 @@ Commands use flags after the command name; positional arguments are rejected.
 | `search` | `--config PATH`, `--json`, `--query TEXT` (required), `--project ID`, `--limit N` | Returns documentation passages with explanations |
 | `mcp` | `--config PATH`, `--version latest\|vX.Y.Z` | Serves knowledge over MCP on stdin/stdout until EOF |
 | `sync` | `--config PATH`, `--json`, `--agent codex\|claude` (required), `--project ID`, `--dir PATH`, `--check` | Writes the managed block and generated skills; `--check` writes nothing |
+| `link` | `--config PATH`, `--json`, `--check` | Creates, repairs, and removes [shared links](links.md); exit 1 on a conflict, or with `--check` on any difference |
+| `link --auto` | none | For hooks: links the current project if its workspace is registered; silent without changes; exit 0 |
+| `status` | `--config PATH`, `--json` | Shows the link state of every project; exit 1 if one is missing links, broken, or conflicting |
+| `workspace add\|remove\|list` | `--config PATH` (not for `list`), `--json` | Manages the workspaces that automatic runs may change |
+| `hook install\|remove` | `--json` | Manages the Git hook for new clones and worktrees |
 | `version` | none (also `--version`) | Prints the version, for example `nexora v0.1.0` |
 
 The default config is `./nexora.yaml`; Nexora never searches parent directories.

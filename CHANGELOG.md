@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- `nexora link` connects shared skills, agents, settings, and hooks from a local folder
+  or Git repository to a project, without a commit in it.
+- `workspace` applies links to every checkout in a folder; `nexora status` shows them.
+- `nexora workspace` and `nexora hook` link new clones and worktrees automatically;
+  `nexora link --auto` is for agents' session-start hooks.
+- On Windows, links work without Developer Mode through junctions and tracked copies.
+- Configurations with `links` no longer need a knowledge source.
+
 ## v1.0.0 — 2026-11-08
 
 - Prebuilt Windows binaries (amd64, arm64) and a PowerShell installer.

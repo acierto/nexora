@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -55,6 +56,9 @@ func TestConfig(t *testing.T) {
 	t.Run("unreadable", func(t *testing.T) {
 		if os.Geteuid() == 0 {
 			t.Skip("root bypasses permissions")
+		}
+		if runtime.GOOS == "windows" {
+			t.Skip("Windows ignores Unix permission bits on folders")
 		}
 		dir := filepath.Join(root, "locked")
 		if e := os.Mkdir(dir, 0000); e != nil {

@@ -126,3 +126,25 @@ previous binary in place. Rechecking compatibility before publication allows a r
 to reuse an installation completed while downloading; concurrent upgrades to
 different pins are not serialized. Exact MCP runtime selection remains independent.
 The installer is also published as a release asset, alongside archives and checksums.
+
+## Shared links and workspaces
+
+`internal/links` connects pack paths to projects. It is separate from
+`internal/nativesync`: links carry whole files of any kind for every agent, while
+sync renders selected knowledge for one agent.
+
+- **Ownership.** A record in the checkout's Git directory says exactly what Nexora
+  made. Only a path that still matches it is replaced or removed. There is no force
+  flag. Removal is never recursive, so a pack cannot be deleted through a link.
+- **Exclude file.** Links are hidden with `info/exclude`, not `.gitignore`, so no
+  project needs a commit. Worktrees share that file, so it is built from all their
+  records under a lock.
+- **Registration.** Hooks use only a list in the user's configuration folder. Reading
+  a cloned repository's own configuration would let it connect hooks to an agent.
+- **Methods.** Symlinks everywhere, with junctions and tracked copies on Windows
+  accounts that cannot create symlinks. Junctions are made with a system call,
+  because the standard library has none and `mklink` needs the command shell.
+- **Discovery.** Clones in ignored folders are left out, because build tools put
+  dependencies there. Worktrees in ignored folders are kept.
+- **Git as a command.** Git packs use the user's own credentials and settings.
+  Nexora stores no secret.

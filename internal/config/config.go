@@ -102,6 +102,10 @@ type Config struct {
 	Sources       []Source `yaml:"sources"`
 	Index         Index    `yaml:"index"`
 	Delivery      Delivery `yaml:"delivery"`
+	Packs         []Pack   `yaml:"packs"`
+	Links         []Link   `yaml:"links"`
+	// Workspace is nil when links apply to the configuration folder itself.
+	Workspace *Workspace `yaml:"workspace"`
 	// Dir is the absolute directory containing the configuration file.
 	Dir string `yaml:"-"`
 }
@@ -177,8 +181,11 @@ func (c *Config) validate(base string) error {
 	if strings.TrimSpace(c.Project) == "" {
 		return fmt.Errorf("project: must not be empty")
 	}
-	if len(c.Sources) == 0 {
-		return fmt.Errorf("sources: at least one source is required")
+	if err := c.validateLinks(); err != nil {
+		return err
+	}
+	if len(c.Sources) == 0 && len(c.Links) == 0 {
+		return fmt.Errorf("sources: at least one source is required, unless links are configured")
 	}
 	seen := map[string]bool{}
 	sort.SliceStable(c.Sources, func(i, j int) bool { return c.Sources[i].ID < c.Sources[j].ID })

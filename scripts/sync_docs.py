@@ -14,6 +14,7 @@ GUIDES = {
     "format": "knowledge-format.md",
     "retrieval": "retrieval.md",
     "agents": "agents.md",
+    "links": "links.md",
     "configuration": "configuration.md",
     "cli": "cli.md",
     "resolution": "resolution.md",

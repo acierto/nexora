@@ -42,8 +42,18 @@ type Loaded struct {
 	byID   *registry.Registry
 }
 
-func (a App) Load(ctx context.Context) (Loaded, error) {
+// config loads a configuration that has something to select or search. A file
+// that only declares links is valid, but not for knowledge commands.
+func (a App) config() (config.Config, error) {
 	cfg, err := config.Load(a.ConfigPath)
+	if err == nil && len(cfg.Sources) == 0 {
+		return config.Config{}, fmt.Errorf("config %s: no knowledge source is configured; add one under sources to use this command", a.ConfigPath)
+	}
+	return cfg, err
+}
+
+func (a App) Load(ctx context.Context) (Loaded, error) {
+	cfg, err := a.config()
 	if err != nil {
 		return Loaded{}, err
 	}
@@ -173,7 +183,7 @@ type SearchRequest struct {
 }
 
 func (a App) Search(ctx context.Context, req SearchRequest) ([]retrieval.Hit, error) {
-	cfg, err := config.Load(a.ConfigPath)
+	cfg, err := a.config()
 	if err != nil {
 		return nil, err
 	}
@@ -258,7 +268,7 @@ type IndexReport struct {
 // Index rebuilds passages for every documentation source, or only one. A
 // failure leaves the stored index unchanged.
 func (a App) Index(ctx context.Context, only string) (IndexReport, error) {
-	cfg, err := config.Load(a.ConfigPath)
+	cfg, err := a.config()
 	if err != nil {
 		return IndexReport{}, err
 	}
@@ -404,7 +414,7 @@ func (a App) documents(ctx context.Context, source config.Source) ([]passage.Doc
 
 // Status reports passage counts per indexed source.
 func (a App) Status(ctx context.Context) (map[string]int, index.Meta, error) {
-	cfg, err := config.Load(a.ConfigPath)
+	cfg, err := a.config()
 	if err != nil {
 		return nil, index.Meta{}, err
 	}

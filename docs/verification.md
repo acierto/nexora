@@ -192,3 +192,19 @@ Verified on 2026-11-08 on Windows 11 Pro ARM64 (build 26300) in a QEMU VM, using
 
 The CRLF finding came from this check: before v1.0.0, a Git for Windows checkout
 changed item versions and made `sync --check` report hand edits.
+
+## Shared links
+
+Session start was checked on 2026-12-24 on macOS 27 with Claude Code 2.1.358 and
+codex-cli 0.179.0. A new repository without links was opened with
+`nexora link --auto` as a `SessionStart` hook.
+
+| Check | Claude Code | Codex |
+| --- | --- | --- |
+| Hook ran and created the links | Yes | Yes |
+| Shared skill listed in the same session | No | No |
+| Shared skill listed in the next session | Yes | Yes |
+
+Clones, worktrees, conflicts, removal, parallel runs, and Git packs are covered by
+`internal/links` and `tests/link_test.go`, which use real Git with an isolated
+configuration.

@@ -20,7 +20,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/acierto/nexora/internal/app"
+	"github.com/acierto/nexora/internal/config"
 	"github.com/acierto/nexora/internal/knowledge"
+	"github.com/acierto/nexora/internal/links"
 	"github.com/acierto/nexora/internal/mcp"
 	"github.com/acierto/nexora/internal/nativesync"
 	"github.com/acierto/nexora/internal/resolver"
@@ -44,6 +46,10 @@ Commands:
   search     Search indexed documentation
   mcp        Serve knowledge to agents over MCP (stdio)
   sync       Write knowledge into AGENTS.md/CLAUDE.md and agent skill folders
+  link       Link shared pack files and folders into this project
+  workspace  Register workspaces for automatic runs (add, remove, list)
+  hook       Link new clones and worktrees automatically (install, remove)
+  status     Show the link state of every project in the workspace
   version    Print the Nexora version
   help       Show help (help <command> for flags)
 
@@ -51,7 +57,7 @@ Commands accept --config <path>; read commands also accept --json.
 Run nexora <command> --help for command flags.
 `
 
-var commands = []string{"init", "validate", "list", "resolve", "index", "search", "mcp", "sync"}
+var commands = []string{"init", "validate", "list", "resolve", "index", "search", "mcp", "sync", "link", "status"}
 
 type fileFlags []string
 
@@ -101,6 +107,9 @@ func RunWith(ctx context.Context, args []string, cwd string, streams Streams, st
 		args = append(append([]string{}, args[1:]...), "--help")
 	}
 	command := args[0]
+	if command == "workspace" || command == "hook" {
+		return runGroup(ctx, args, cwd, stdout, stderr)
+	}
 	if !slices.Contains(commands, command) {
 		return fail(fmt.Errorf("unknown command %q\n%s", command, usage), 2)
 	}
@@ -109,7 +118,7 @@ func RunWith(ctx context.Context, args []string, cwd string, streams Streams, st
 	flags.SetOutput(&parseOutput)
 	flags.Usage = func() { fmt.Fprintf(&parseOutput, "Usage: nexora %s [flags]\n", command); flags.PrintDefaults() }
 	var configPath, project, agent, task, query, source, dir, runtimeSelector string
-	var asJSON, check, native bool
+	var asJSON, check, native, auto bool
 	var limit int
 	var files fileFlags
 	if command == "init" {
@@ -136,6 +145,9 @@ func RunWith(ctx context.Context, args []string, cwd string, streams Streams, st
 		flags.IntVar(&limit, "limit", 5, "maximum passages (1-50)")
 	case "index":
 		flags.StringVar(&source, "source", "", "index only this docs, confluence, or pgvector source")
+	case "link":
+		flags.BoolVar(&check, "check", false, "write nothing; exit 1 if any link would change or conflicts")
+		flags.BoolVar(&auto, "auto", false, "for hooks: link the current project if its workspace is registered; ignores --config and never fails")
 	case "sync":
 		flags.StringVar(&agent, "agent", "", "codex or claude (required)")
 		flags.StringVar(&project, "project", "", "project ID (default: configuration project)")
@@ -168,6 +180,12 @@ func RunWith(ctx context.Context, args []string, cwd string, streams Streams, st
 	if ctx.Err() != nil {
 		return fail(ctx.Err(), 1)
 	}
+	if auto {
+		if check || asJSON {
+			return fail(fmt.Errorf("--auto cannot be combined with --check or --json"), 2)
+		}
+		return runAuto(ctx, cwd, stdout, stderr)
+	}
 	var output bytes.Buffer
 	if command == "init" {
 		if !wasSet(flags, "project") {
@@ -187,22 +205,41 @@ func RunWith(ctx context.Context, args []string, cwd string, streams Streams, st
 	partial := false
 	switch command {
 	case "validate", "list":
-		loaded, err := a.Load(ctx)
-		if err != nil {
-			return fail(err, 1)
+		linkCount := 0
+		var loaded app.Loaded
+		if command == "validate" {
+			cfg, err := config.Load(configPath)
+			if err != nil {
+				return fail(err, 1)
+			}
+			if err := links.ResolveAll(cfg); err != nil && !errors.Is(err, links.ErrNotDownloaded) {
+				return fail(err, 1)
+			}
+			linkCount = len(cfg.Links)
+			loaded.Config = cfg
+		}
+		if command == "list" || len(loaded.Config.Sources) > 0 {
+			var err error
+			if loaded, err = a.Load(ctx); err != nil {
+				return fail(err, 1)
+			}
 		}
 		items := loaded.Items
 		if command == "validate" {
 			value = struct {
 				Valid     bool `json:"valid"`
 				ItemCount int  `json:"item_count"`
-			}{true, len(items)}
+				LinkCount int  `json:"link_count,omitempty"`
+			}{true, len(items), linkCount}
 			if !asJSON {
 				suffix := "s"
 				if len(items) == 1 {
 					suffix = ""
 				}
 				fmt.Fprintf(&output, "Valid: %d knowledge item%s\n", len(items), suffix)
+				if linkCount > 0 {
+					fmt.Fprintf(&output, "Links: %d (run nexora link to apply)\n", linkCount)
+				}
 				if n := len(loaded.Config.DocumentSources()); n > 0 {
 					fmt.Fprintf(&output, "Documentation sources: %d (run nexora index to refresh passages)\n", n)
 				}
@@ -318,6 +355,62 @@ func RunWith(ctx context.Context, args []string, cwd string, streams Streams, st
 			return fail(err, 1)
 		}
 		return 0
+	case "link":
+		cfg, err := config.Load(configPath)
+		if err != nil {
+			return fail(err, 1)
+		}
+		if !check {
+			warnings, err := links.Download(ctx, cfg)
+			for _, w := range warnings {
+				fmt.Fprintln(stderr, "Warning: "+w)
+				partial = true
+			}
+			if err != nil {
+				return fail(err, 1)
+			}
+		}
+		if cfg.Workspace != nil {
+			result, err := links.RunWorkspace(ctx, cfg, check)
+			if err != nil {
+				return fail(err, 1)
+			}
+			value = result
+			partial = partial || result.Problems() || check && result.Changed()
+			if !asJSON {
+				renderWorkspace(&output, result, check)
+			}
+			break
+		}
+		declared, err := links.Resolve(cfg)
+		if err != nil {
+			return fail(err, 1)
+		}
+		result, err := links.Run(ctx, cfg.Dir, declared, check)
+		if err != nil {
+			return fail(err, 1)
+		}
+		value = result
+		partial = partial || result.Problems() || check && result.Changed()
+		if !asJSON {
+			renderLinks(&output, result, check)
+		}
+	case "status":
+		cfg, err := config.Load(configPath)
+		if err != nil {
+			return fail(err, 1)
+		}
+		result, err := links.Status(ctx, cfg)
+		if err != nil {
+			return fail(err, 1)
+		}
+		value = result
+		partial = !result.Healthy()
+		if !asJSON {
+			if err := renderStatus(&output, result); err != nil {
+				return fail(err, 1)
+			}
+		}
 	case "sync":
 		loaded, err := a.Load(ctx)
 		if err != nil {
@@ -435,6 +528,98 @@ func excerpt(text string, n int) string {
 	}
 	r := []rune(text)
 	return strings.TrimSpace(string(r[:n])) + " …"
+}
+
+func renderLinks(output io.Writer, result links.Result, check bool) {
+	fmt.Fprintf(output, "Links in %s\n", result.Project)
+	renderActions(output, result, check, true)
+	if !result.Changed() && !result.Problems() {
+		fmt.Fprintln(output, "Everything is up to date.")
+	}
+}
+
+func renderActions(output io.Writer, result links.Result, check, unchanged bool) {
+	for _, l := range result.Links {
+		if l.Action == links.Unchanged && !unchanged {
+			continue
+		}
+		action := l.Action
+		if check && l.Changes() {
+			action = "would " + action
+		}
+		line := fmt.Sprintf("  %-14s %s", action, l.Path)
+		if l.Source != "" {
+			line += " -> " + l.Source
+		}
+		if l.Reason != "" {
+			line += " (" + l.Reason + ")"
+		}
+		fmt.Fprintln(output, line)
+	}
+	if check && result.ExcludeChanged {
+		fmt.Fprintln(output, "  would update   the repository's local Git exclude file")
+	}
+}
+
+// renderWorkspace prints projects that change or need attention, then a count.
+func renderWorkspace(output io.Writer, result links.WorkspaceResult, check bool) {
+	fmt.Fprintf(output, "Links in workspace %s\n", result.Workspace)
+	upToDate, excluded := 0, 0
+	for _, p := range result.Projects {
+		switch {
+		case p.State == links.Excluded:
+			excluded++
+		case p.Error != "":
+			fmt.Fprintf(output, "%s\n  %-14s %s\n", p.Name, "failed", p.Error)
+		case p.Changed() || p.Problems():
+			fmt.Fprintln(output, p.Name)
+			renderActions(output, p.Result, check, false)
+		default:
+			upToDate++
+		}
+	}
+	renderWarnings(output, result)
+	fmt.Fprintf(output, "%d projects: %d already up to date, %d excluded\n", len(result.Projects), upToDate, excluded)
+}
+
+func renderWarnings(output io.Writer, result links.WorkspaceResult) {
+	for _, w := range result.Warnings {
+		fmt.Fprintln(output, "Warning: "+w)
+	}
+}
+
+func renderStatus(output io.Writer, result links.WorkspaceResult) error {
+	w := tabwriter.NewWriter(output, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(w, "PROJECT\tSTATE\tLINKS")
+	for _, p := range result.Projects {
+		fmt.Fprintf(w, "%s\t%s\t%s\n", p.Name, p.State, p.Summary())
+	}
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	for _, p := range result.Projects {
+		if p.Error != "" {
+			fmt.Fprintf(output, "\n%s: %s\n", p.Name, p.Error)
+			continue
+		}
+		first := true
+		for _, l := range p.Links {
+			if l.Action == links.Unchanged {
+				continue
+			}
+			if first {
+				fmt.Fprintf(output, "\n%s\n", p.Name)
+				first = false
+			}
+			note := l.Note()
+			fmt.Fprintf(output, "  %s: %s\n", l.Path, note)
+		}
+	}
+	if len(result.Warnings) > 0 {
+		fmt.Fprintln(output)
+	}
+	renderWarnings(output, result)
+	return nil
 }
 
 func renderPlan(output io.Writer, plan nativesync.Result, check bool) {
